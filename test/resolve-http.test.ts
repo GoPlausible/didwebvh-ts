@@ -305,10 +305,17 @@ describe('fetchWitnessProofs', () => {
     expect(await fetchWitnessProofs('did:webvh:scid123:example.com')).toEqual([]);
   });
 
-  test('returns an empty list when fetching fails', async () => {
-    silenceConsoleError();
+  test('throws when fetching fails, so a network failure is not read as "no approvals"', async () => {
     stubFetchFailure(new Error('connection refused'));
 
-    expect(await fetchWitnessProofs('did:webvh:scid123:example.com')).toEqual([]);
+    await expect(fetchWitnessProofs('did:webvh:scid123:example.com')).rejects.toThrow(
+      'Witness proof fetch failed: connection refused'
+    );
+  });
+
+  test('throws on an HTTP error status other than 404', async () => {
+    stubFetchResponse('', { ok: false, status: 503 });
+
+    await expect(fetchWitnessProofs('did:webvh:scid123:example.com')).rejects.toThrow('HTTP error! status: 503');
   });
 });

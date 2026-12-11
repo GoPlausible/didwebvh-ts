@@ -388,18 +388,34 @@ export async function fetchLogFromIdentifier(identifier: string, fetchFn: FetchL
   }
 }
 
+/**
+ * Fetches the DID's witness proof file. A missing file (HTTP 404) means no
+ * proofs were published, and the witness threshold check decides. Any other
+ * failure to retrieve it — a network error, a timeout, another HTTP error
+ * status — throws: the proofs may exist, so the failure must not be read as
+ * "no approvals", which would report a valid DID as invalid.
+ */
 export async function fetchWitnessProofs(did: string, fetchFn: FetchLike = fetch): Promise<WitnessProofFileEntry[]> {
+  const url = buildDidLogUrl(did).replace('did.jsonl', 'did-witness.json');
+
+  let response: Response;
   try {
-    const url = buildDidLogUrl(did).replace('did.jsonl', 'did-witness.json');
+    response = await fetchFn(url);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Witness proof fetch failed: ${message}`);
+  }
+  if (response.status === 404) {
+    return [];
+  }
+  if (!response.ok) {
+    throw new Error(`Error fetching witness proofs: HTTP error! status: ${response.status}`);
+  }
 
-    const response = await fetchFn(url);
-    if (!response.ok) {
-      return [];
-    }
-
+  try {
     return await response.json();
   } catch (error) {
-    console.error('Error fetching witness proofs:', error);
+    console.error('Error parsing witness proofs:', error);
     return [];
   }
 }

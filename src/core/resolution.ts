@@ -16,7 +16,7 @@ import type {
   ResolutionOptions,
   WitnessProofFileEntry,
 } from '../interfaces.js';
-import { buildProblemDetails } from '../resolver-result.js';
+import { buildProblemDetails, mapErrorToCode } from '../resolver-result.js';
 import { deriveHash } from '../utils/crypto.js';
 import { assertDidDocumentState } from '../utils/did-document-state.js';
 import { MAX_FUTURE_SKEW_MS, parseUtcIso8601VersionTime } from '../utils/iso8601-datetime.js';
@@ -155,8 +155,11 @@ export const resolveLogWithWitnessResults = async (
     const decorateError = resolvedSnapshot.meta && !hasExplicitHistoricalSelector;
     if (decorateError) {
       const message = e instanceof Error ? e.message : String(e);
-      resolvedSnapshot.meta.error = 'invalidDid';
-      resolvedSnapshot.meta.problemDetails = buildProblemDetails('invalidDid', message);
+      // A failure to retrieve a resource (such as the witness proof file) is
+      // not a verdict about the DID: classify it like any other error.
+      const code = mapErrorToCode(e);
+      resolvedSnapshot.meta.error = code;
+      resolvedSnapshot.meta.problemDetails = buildProblemDetails(code, message);
     }
   }
 
